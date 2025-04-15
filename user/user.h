@@ -1,7 +1,7 @@
 struct stat;
 struct rtcdate;
 
-// system calls
+// system calls 声明之后连接器会连接到汇编存根代码
 int fork(void);
 int exit(int) __attribute__((noreturn));
 int wait(int*);
@@ -23,6 +23,7 @@ int getpid(void);
 char* sbrk(int);
 int sleep(int);
 int uptime(void);
+int trace(int);
 
 // ulib.c
 int stat(const char*, struct stat*);

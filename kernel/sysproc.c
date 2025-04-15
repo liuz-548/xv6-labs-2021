@@ -95,3 +95,13 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
+//实现系统调用函数
+uint64
+sys_trace(void){
+  int mask;
+  if (argint(0, &mask) < 0) {  // 获取第一个参数（a0 寄存器值）
+    return -1;
+  }
+  myproc()->trace_mask = mask;       // 将参数保存到进程控制块
+  return 0;
+}
