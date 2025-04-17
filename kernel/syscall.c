@@ -108,8 +108,8 @@ extern uint64 sys_uptime(void);
 extern uint64 sys_connect(void);
 #endif
 #ifdef LAB_PGTBL
-extern uint64 sys_pgaccess(void);
 #endif
+extern uint64 sys_pgaccess(void);
 
 static uint64 (*syscalls[])(void) = {
 [SYS_fork]    sys_fork,
@@ -137,21 +137,22 @@ static uint64 (*syscalls[])(void) = {
 [SYS_connect] sys_connect,
 #endif
 #ifdef LAB_PGTBL
-[SYS_pgaccess] sys_pgaccess,
+
 #endif
+[SYS_pgaccess] sys_pgaccess,
 };
 
 
-
+// 接受要调用的系统调用函数编号，
 void
 syscall(void)
 {
   int num;
   struct proc *p = myproc();
-
+  //从寄存器中获取值
   num = p->trapframe->a7;
   if(num > 0 && num < NELEM(syscalls) && syscalls[num]) {
-    p->trapframe->a0 = syscalls[num]();
+    p->trapframe->a0 = syscalls[num]();//分发
   } else {
     printf("%d %s: unknown sys call %d\n",
             p->pid, p->name, num);

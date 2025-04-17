@@ -14,6 +14,28 @@ pagetable_t kernel_pagetable;
 extern char etext[];  // kernel.ld sets this to end of kernel code.
 
 extern char trampoline[]; // trampoline.S
+//打印页表
+void vmprint(pagetable_t pagetable,int depth){
+   // there are 2^9 = 512 PTEs in a page table.
+   if(depth == 0) printf("page table %p\n", pagetable);
+   for(int i = 0; i < 512; i++){
+    pte_t pte = pagetable[i];
+    if(pte & PTE_V) { // 如果页表项有效
+      // 按格式打印页表项
+      printf("..");
+      for(int j=0;j<depth;j++) {
+        printf(" ..");
+      }
+      printf("%d: pte %p pa %p\n", i, pte, PTE2PA(pte));
+    }
+    if((pte & PTE_V) && (pte & (PTE_R|PTE_W|PTE_X)) == 0){
+      // this PTE points to a lower-level page table.
+      uint64 child = PTE2PA(pte);
+      vmprint((pagetable_t)child,depth+1);
+
+    }
+  } 
+}
 
 // Make a direct-map page table for the kernel.
 pagetable_t
@@ -64,7 +86,7 @@ kvminithart()
   w_satp(MAKE_SATP(kernel_pagetable));
   sfence_vma();
 }
-
+//虚拟地址到物理地址的转换
 // Return the address of the PTE in page table pagetable
 // that corresponds to virtual address va.  If alloc!=0,
 // create any required page-table pages.
@@ -77,6 +99,7 @@ kvminithart()
 //   21..29 -- 9 bits of level-1 index.
 //   12..20 -- 9 bits of level-0 index.
 //    0..11 -- 12 bits of byte offset within the page.
+//成功：指向第三级页表项（PTE）的指针。
 pte_t *
 walk(pagetable_t pagetable, uint64 va, int alloc)
 {
@@ -97,6 +120,18 @@ walk(pagetable_t pagetable, uint64 va, int alloc)
   return &pagetable[PX(0, va)];
 }
 
+//access判断 标记位为1 说明被访问过
+int vm_pgaccess(pagetable_t pagetable,uint64 va){
+  pte_t* pet;
+  if(va >= MAXVA) return 0;
+  pet = walk(pagetable,va,0);
+  if(*pet == 0) return 0;
+  if((*pet & PTE_A )== PTE_A){
+    *pet = *pet&(~PTE_A);
+    return 1;
+  }
+  return 0;
+}
 // Look up a virtual address, return the physical address,
 // or 0 if not mapped.
 // Can only be used to look up user pages.

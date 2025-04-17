@@ -59,7 +59,6 @@ sys_sleep(void)
   int n;
   uint ticks0;
 
-
   if(argint(0, &n) < 0)
     return -1;
   acquire(&tickslock);
@@ -77,14 +76,36 @@ sys_sleep(void)
 
 
 #ifdef LAB_PGTBL
+
+#endif
 int
 sys_pgaccess(void)
 {
-  // lab pgtbl: your code here.
+  int len;
+  uint64 bitmask;
+  uint64 addr;
+  if(argint(1, &len) < 0) //接受整型变量
+    return -1;
+  if(argaddr(0, &addr) < 0)//接收地址变量
+    return -1;
+  if(argaddr(2, &bitmask) < 0) //接受整型变量
+    return -1;
+  if(len > 32 || len < 1)
+    return -1;
+  struct proc *p = myproc();
+  int res = 0;
+  for(int i = 0; i < len; i++){
+    uint64 vmaddr;
+    vmaddr = addr + i * PGSIZE;
+    int abit = vm_pgaccess(p->pagetable,vmaddr);
+    res = res | abit << i;
+  }
+  
+  if(copyout(p->pagetable,bitmask,(char*)&res,sizeof(res))){
+    return -1;
+  }
   return 0;
 }
-#endif
-
 uint64
 sys_kill(void)
 {
