@@ -105,7 +105,7 @@ extern uint64 sys_wait(void);
 extern uint64 sys_write(void);
 extern uint64 sys_uptime(void);
 extern uint64 sys_trace(void);
-//添加到系统调用注册表
+//系统调用分发表
 static uint64 (*syscalls[])(void) = {
 [SYS_fork]    sys_fork,
 [SYS_exit]    sys_exit,
@@ -130,10 +130,10 @@ static uint64 (*syscalls[])(void) = {
 [SYS_close]   sys_close,
 [SYS_trace]   sys_trace,
 };
-//接手所有的系统调用
+//所有的系统调用名称
 static char* syscall_names[]={
   "fork","exit","wait","pipe","read","kill","exec","fstat","chdir","dup",
-"getpid","sbrk","sleep","uptime","open","write","mkond","unlink","link","mkdir","clode","trace"};
+"getpid","sbrk","sleep","uptime","open","write","mknod","unlink","link","mkdir","close","trace"};
 void
 syscall(void)
 {
@@ -144,7 +144,7 @@ syscall(void)
   if(num > 0 && num < NELEM(syscalls) && syscalls[num]) {
     p->trapframe->a0 = syscalls[num]();
     int trace_mask = p->trace_mask;
-    if((trace_mask >> num) & 1){
+    if((trace_mask >> num) & 1){ // 比较掩码和系统调用号
       printf("%d:syscall %s -> %d\n",p->pid,syscall_names[num-1],p->trapframe->a0);
     }
   } else {
