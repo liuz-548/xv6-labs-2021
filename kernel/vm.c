@@ -17,7 +17,10 @@ extern char trampoline[]; // trampoline.S
 //打印页表
 void vmprint(pagetable_t pagetable,int depth){
    // there are 2^9 = 512 PTEs in a page table.
-   if(depth == 0) printf("page table %p\n", pagetable);
+   if(depth > 2)
+     return;
+   if (depth == 0)
+     printf("page table %p\n", pagetable);
    for(int i = 0; i < 512; i++){
     pte_t pte = pagetable[i];
     if(pte & PTE_V) { // 如果页表项有效

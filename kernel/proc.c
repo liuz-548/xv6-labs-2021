@@ -101,6 +101,7 @@ allocpid() {
 // If found, initialize state required to run in the kernel,
 // and return with p->lock held.
 // If there are no free procs, or a memory allocation fails, return 0.
+//每个进程初始化的时候都会调用allocproc来给进程分配信息
 static struct proc*
 allocproc(void)
 {
@@ -126,12 +127,13 @@ found:
     release(&p->lock);
     return 0;
   }
-//给usyscall 分配内存
+//给usyscall 分配内存 进程的usyscall指针指向新分配的物理内存
 if((p->usyscall = (struct usyscall *)kalloc()) == 0){
   freeproc(p);
   release(&p->lock);
   return 0;
 }
+//把pid存进物理内存中的struct
   p->usyscall->pid  = p->pid;
   // An empty user page table.
   p->pagetable = proc_pagetable(p);
@@ -206,7 +208,7 @@ proc_pagetable(struct proc *p)
   }
   //在页表里为usyscall 添加映射
   if(mappages(pagetable,USYSCALL,PGSIZE,
-              (uint64)(p->usyscall), PTE_R | PTE_U) < 0){
+              (uint64)(p->usyscall), PTE_R | PTE_U) < 0){//映射失败，要删除页表项
                 uvmunmap(pagetable, TRAMPOLINE, 1, 0);
                 uvmunmap(pagetable, USYSCALL, 1, 0);
                 uvmfree(pagetable, 0);
