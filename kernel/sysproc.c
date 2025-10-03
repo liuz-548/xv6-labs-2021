@@ -88,19 +88,20 @@ sys_pgaccess(void)
     return -1;
   if(argaddr(0, &addr) < 0)//接收地址变量
     return -1;
-  if(argaddr(2, &bitmask) < 0) //接受整型变量
+  if(argaddr(2, &bitmask) < 0) //接受地址变量
     return -1;
   if(len > 32 || len < 1)
     return -1;
   struct proc *p = myproc();
   int res = 0;
+  //内核buffer
   for(int i = 0; i < len; i++){
     uint64 vmaddr;
     vmaddr = addr + i * PGSIZE;
     int abit = vm_pgaccess(p->pagetable,vmaddr);
     res = res | abit << i;
   }
-  
+  //把数据从内核拷贝到用户
   if(copyout(p->pagetable,bitmask,(char*)&res,sizeof(res))){
     return -1;
   }
