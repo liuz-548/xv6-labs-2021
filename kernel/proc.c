@@ -280,7 +280,12 @@ fork(void)
   if((np = allocproc()) == 0){
     return -1;
   }
-
+  for(int i = 0; i < MAX_VMAS; i++) {
+    if(p->VMAS[i].length > 0) {
+      np->VMAS[i] = p->VMAS[i];
+      filedup(np->VMAS[i].f);
+    }
+  }
   // Copy user memory from parent to child.
   if(uvmcopy(p->pagetable, np->pagetable, p->sz) < 0){
     freeproc(np);
@@ -344,6 +349,20 @@ exit(int status)
   if(p == initproc)
     panic("init exiting");
 
+  for(int i = 0; i < MAX_VMAS; i++) {
+    if(p->VMAS[i].length > 0) {
+     uvmunmap(p->pagetable, p->VMAS[i].addr, PGROUNDUP(p->VMAS[i].length) / PGSIZE, 1);
+    }
+    if(p->VMAS[i].f) {
+      fileclose(p->VMAS[i].f);
+      p->VMAS[i].f = 0;
+    }
+    p->VMAS[i].length = 0;
+    p->VMAS[i].addr = 0;
+    p->VMAS[i].offset = 0;
+    p->VMAS[i].flag = 0;
+    p->VMAS[i].prot = 0;
+  }
   // Close all open files.
   for(int fd = 0; fd < NOFILE; fd++){
     if(p->ofile[fd]){

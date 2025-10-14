@@ -5,6 +5,11 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
+#include "file.h"
+#include "fs.h"
+#include "sleeplock.h"
+#include "fcntl.h"
+
 
 struct spinlock tickslock;
 uint ticks;
@@ -33,6 +38,7 @@ trapinithart(void)
 // handle an interrupt, exception, or system call from user space.
 // called from trampoline.S
 //
+uint fault_handler(uint64 addr);
 void
 usertrap(void)
 {
@@ -67,7 +73,11 @@ usertrap(void)
     syscall();
   } else if((which_dev = devintr()) != 0){
     // ok
-  } else {
+  } else if(r_scause() == 13 || r_scause() == 15){
+    if(fault_handler(r_stval()) == -1){
+      p->killed = 1;
+    }
+  }else {
     printf("usertrap(): unexpected scause %p pid=%d\n", r_scause(), p->pid);
     printf("            sepc=%p stval=%p\n", r_sepc(), r_stval());
     p->killed = 1;
@@ -218,3 +228,34 @@ devintr()
   }
 }
 
+uint fault_handler(uint64 addr){
+  struct proc *now = myproc();
+  struct VMA* now_vma = 0;
+  for(int i = 0; i < MAX_VMAS; i++){
+    //找到了相应的vma
+    if(addr >= now->VMAS[i].addr && addr < now->VMAS[i].addr + now->VMAS[i].length){
+      now_vma = &now->VMAS[i];
+      break;
+    }
+  }
+  addr = PGROUNDDOWN(addr);
+  uint64 pa = (uint64)kalloc();
+  if(pa == 0){
+    return -1;
+  }
+  memset((void*)pa, 0, PGSIZE);
+
+  int perm = PTE_U|PTE_V;
+  if(now_vma->prot & PROT_READ)
+    perm |= PTE_R;
+  if(now_vma->prot & PROT_WRITE)
+    perm |= PTE_W;
+  if(now_vma->prot & PROT_EXEC)
+    perm |= PTE_X;
+  ilock(now_vma->f->ip);
+  readi(now_vma->f->ip, 0, pa, addr - now_vma->addr, PGSIZE);
+  iunlock(now_vma->f->ip);
+
+  mappages(now->pagetable, addr, PGSIZE, pa, perm);
+  return 0;
+}
